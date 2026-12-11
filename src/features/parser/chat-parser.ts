@@ -29,7 +29,7 @@ export function parseChat(chat: string, defaultYear: number = new Date().getFull
     let contentToParse = trimmedLine;
 
     // 1. Check for chat timestamp and sender
-    const chatDateExtract = extractChatDate(trimmedLine, defaultYear);
+    const chatDateExtract = extractChatDate(trimmedLine, defaultYear, "whatsapp-copy");
     if (chatDateExtract) {
       // When a new chat message starts, reset the date to the chat timestamp
       activeDate = chatDateExtract.date;

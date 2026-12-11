@@ -17,6 +17,7 @@ describe("parseChat", () => {
       amount: -20000,
       date: "2026-05-16",
       sender: "Budi",
+      isDateAmbiguous: false,
     });
 
     expect(result.transactions[1]).toEqual({
@@ -24,6 +25,7 @@ describe("parseChat", () => {
       amount: -50000,
       date: "2026-05-16",
       sender: "Budi",
+      isDateAmbiguous: false,
     });
 
     expect(result.transactions[2]).toEqual({
@@ -31,6 +33,7 @@ describe("parseChat", () => {
       amount: -15000,
       date: "2026-05-16",
       sender: "Andi",
+      isDateAmbiguous: false,
     });
   });
 
@@ -50,6 +53,7 @@ Bawang 5k
       amount: -30000,
       date: "2026-05-16",
       sender: "Siti",
+      isDateAmbiguous: false,
     });
 
     expect(result.transactions[1]).toEqual({
@@ -57,6 +61,7 @@ Bawang 5k
       amount: -10000,
       date: "2026-05-16",
       sender: "Siti",
+      isDateAmbiguous: false,
     });
 
     expect(result.transactions[2]).toEqual({
@@ -64,7 +69,30 @@ Bawang 5k
       amount: -5000,
       date: "2026-05-16",
       sender: "Siti",
+      isDateAmbiguous: false,
     });
+  });
+
+  it("keeps the date and sender for transactions with trailing notes", () => {
+    const chat = `[12/4, 16:19] Istriku ❤️: Es jeruk yakult => 7k (cash dewi)
+Cimol, tahu kres, basreng => 15k (uang dewi)`;
+
+    expect(parseChat(chat, 2026).transactions).toEqual([
+      {
+        item: "Es jeruk yakult",
+        amount: -7000,
+        date: "2026-12-04",
+        sender: "Istriku ❤️",
+        isDateAmbiguous: false,
+      },
+      {
+        item: "Cimol, tahu kres, basreng",
+        amount: -15000,
+        date: "2026-12-04",
+        sender: "Istriku ❤️",
+        isDateAmbiguous: false,
+      },
+    ]);
   });
 
   it("handles explicit date overrides", () => {
@@ -82,6 +110,7 @@ Parkir 2k
       amount: -20000,
       date: "2026-05-15", // Overridden date
       sender: "Budi",
+      isDateAmbiguous: false,
     });
 
     expect(result.transactions[1]).toEqual({
@@ -89,6 +118,7 @@ Parkir 2k
       amount: -2000,
       date: "2026-05-15", // Overridden date persists
       sender: "Budi",
+      isDateAmbiguous: false,
     });
   });
 
@@ -122,6 +152,7 @@ Semangka -> 2k`;
         item: "Semangka",
         amount: -2000,
         sender: "Eko",
+        isDateAmbiguous: false,
       });
     });
   });

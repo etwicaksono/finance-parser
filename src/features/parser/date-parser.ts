@@ -9,14 +9,28 @@ export interface DateExtraction {
  * - [5/16, 11:38] -> [M/D, HH:mm]
  * - [16/05/26, 11:38:00] -> [DD/MM/YY, HH:mm:ss]
  * - [16/05/2026, 11:38] -> [DD/MM/YYYY, HH:mm]
- * 
+ *
+ * The WhatsApp copy format uses M/D for short timestamps with a comma and time.
  * Returns DateExtraction or null.
  */
-export function extractChatDate(line: string, defaultYear: number = new Date().getFullYear()): DateExtraction | null {
+export function extractChatDate(
+  line: string,
+  defaultYear: number = new Date().getFullYear(),
+  format: "auto" | "whatsapp-copy" = "auto",
+): DateExtraction | null {
   const match = line.match(/^\[(.*?)\]/);
   if (!match) return null;
 
   const content = match[1] || ""; // e.g. "5/16, 11:38"
+  if (format === "whatsapp-copy") {
+    const shortTimestamp = content.match(/^(\d{1,2})\/(\d{1,2}),\s*\d{1,2}:\d{1,2}\s*$/);
+    if (shortTimestamp) {
+      const [, month, day] = shortTimestamp;
+      const date = formatIso(defaultYear, Number(month), Number(day));
+      if (date) return { date, isAmbiguous: false };
+    }
+  }
+
   const datePart = content.split(/[, ]+/)[0];
   if (!datePart) return null;
 

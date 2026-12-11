@@ -49,3 +49,5 @@ next-env.d.ts
 qa-results
 reference
 .playwright-mcp
+
+.idea
