@@ -1,5 +1,5 @@
-import { getCategories } from "@/actions/categories";
-import { getLabels } from "@/actions/labels";
+import { getCategories } from "@/services/categories";
+import { getLabels } from "@/services/labels";
 import { SettingsShell } from "@/components/settings/settings-shell";
 import { MappingsTable } from "@/components/settings/mappings-table";
 import { CategoryOption, LabelOption } from "@/types";
@@ -12,10 +12,12 @@ export default async function MappingsSettingsPage() {
     getLabels(),
   ]);
 
-  const categories: CategoryOption[] = (categoriesRes.data || []).map((cat) => ({
-    id: cat.id,
-    name: cat.name,
-  }));
+  const categories: CategoryOption[] = (categoriesRes.data || []).map(
+    (cat) => ({
+      id: cat.id,
+      name: cat.name,
+    })
+  );
 
   const labels: LabelOption[] = (labelsRes.data || []).map((label) => ({
     id: label.id,
@@ -26,7 +28,7 @@ export default async function MappingsSettingsPage() {
 
   return (
     <SettingsShell active="mappings">
-      <div className="h-full flex flex-col">
+      <div className="flex h-full flex-col">
         <MappingsTable categories={categories} labels={labels} />
       </div>
     </SettingsShell>

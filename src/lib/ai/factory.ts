@@ -1,7 +1,7 @@
 import { AiProvider } from "./types";
 import { GeminiProvider } from "./providers/gemini";
 import { SwiftRouterProvider } from "./providers/swiftrouter";
-import { getAiSettings } from "@/actions/ai-settings";
+import { getAiSettings } from "@/services/ai-settings";
 
 let providerInstance: AiProvider | null = null;
 let currentProviderName: string | null = null;

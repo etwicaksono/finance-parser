@@ -2,9 +2,9 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Settings, LogOut, History } from "lucide-react";
+import { Settings, LogOut, History, BookOpen } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { logout } from "@/actions/auth";
+import { logout } from "@/lib/api/client";
 
 export function Header() {
   const router = useRouter();
@@ -34,6 +34,16 @@ export function Header() {
       </div>
 
       <div className="flex items-center gap-2">
+        <a
+          href="/docs"
+          target="_blank"
+          rel="noopener noreferrer"
+          title="API Docs"
+          className="inline-flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-sm font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+        >
+          <BookOpen className="h-5 w-5" />
+          <span className="hidden sm:inline">API Docs</span>
+        </a>
         <Button
           variant="ghost"
           size="icon"

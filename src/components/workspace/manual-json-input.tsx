@@ -1,11 +1,10 @@
 "use client";
 
 import { useState, useCallback } from "react";
-import { Play, Copy, Check, FileJson, X, CheckCircle, Eye, ArrowLeft } from "lucide-react";
+import { Play, FileJson, X, CheckCircle, Eye, ArrowLeft } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import Swal from "sweetalert2";
-import PROMPTS from "@/data/ai-prompts.json";
 import { ChatParseBatch } from "@/types";
 
 interface ManualJsonInputProps {
@@ -39,17 +38,6 @@ export function ManualJsonInput({ value, onChange, onParse, onClearOutput, onRem
   const setJsonText = (text: string) => {
     setInternalJsonText(text);
     if (onChange) onChange(text);
-  };
-
-  const [copiedPrompt, setCopiedPrompt] = useState(false);
-  const [selectedPromptId, setSelectedPromptId] = useState<string>("chat");
-
-  const selectedPrompt = PROMPTS.find(p => p.id === selectedPromptId)!;
-
-  const handleCopy = (text: string, setCopied: (v: boolean) => void) => {
-    navigator.clipboard.writeText(text);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
   };
 
   const handleParse = () => {
@@ -188,43 +176,8 @@ export function ManualJsonInput({ value, onChange, onParse, onClearOutput, onRem
           />
         ) : (
           <>
-            <div className="space-y-3">
-              <p className="text-sm text-muted-foreground">
-                Gunakan fitur ini jika API limit habis. Copy prompt di bawah, paste ke ChatGPT / Claude, lalu paste hasil JSON-nya ke form di bawah.
-              </p>
-
-              <div className="flex flex-col gap-2">
-                <select 
-                  className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-sm transition-colors file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
-                  value={selectedPromptId}
-                  onChange={(e) => setSelectedPromptId(e.target.value)}
-                >
-                  {PROMPTS.map((prompt) => (
-                    <option key={prompt.id} value={prompt.id} className="bg-background">
-                      {prompt.label}
-                    </option>
-                  ))}
-                </select>
-                
-                <div className="border rounded-md p-3 relative bg-muted/30">
-                  <pre className="text-[10px] text-muted-foreground whitespace-pre-wrap font-mono max-h-[150px] overflow-y-auto pr-16">
-                    {selectedPrompt.text}
-                  </pre>
-                  <Button
-                    size="sm"
-                    variant="secondary"
-                    className="absolute top-2 right-2 h-6 text-[10px] px-2"
-                    onClick={() => handleCopy(selectedPrompt.text, setCopiedPrompt)}
-                  >
-                    {copiedPrompt ? <Check className="h-3 w-3 mr-1" /> : <Copy className="h-3 w-3 mr-1" />}
-                    {copiedPrompt ? "Copied" : "Copy"}
-                  </Button>
-                </div>
-              </div>
-            </div>
-
             <div className="flex-1 min-h-[200px] flex flex-col">
-              <span className="text-sm font-medium mb-2 block">Paste JSON dari AI:</span>
+              <span className="text-sm font-medium mb-2 block">Paste JSON:</span>
               <Textarea
                 placeholder='[&#10;  { "date": "2024-05-20", "item": "Makan Siang", "amount": -25000 }&#10;]'
                 className="flex-1 font-mono text-xs resize-none"

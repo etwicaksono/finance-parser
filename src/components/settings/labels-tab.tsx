@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { createLabel, deleteLabel, getLabels, updateLabel } from "@/actions/labels";
+import { createLabel, deleteLabel, getLabels, updateLabel } from "@/lib/api/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Trash2, Plus, Loader2, RotateCcw } from "lucide-react";

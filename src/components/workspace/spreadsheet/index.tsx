@@ -4,13 +4,14 @@ import * as React from "react";
 import {
   flexRender,
   getCoreRowModel,
+  getFilteredRowModel,
   getSortedRowModel,
   SortingState,
   RowSelectionState,
   useReactTable,
 } from "@tanstack/react-table";
 import { useVirtualizer } from "@tanstack/react-virtual";
-import { Copy, Loader2, Trash2 } from "lucide-react";
+import { ArrowUp, ArrowDown, ArrowUpDown, Copy, Loader2, Trash2 } from "lucide-react";
 import Swal from "sweetalert2";
 
 import {
@@ -34,6 +35,7 @@ import { FloatingEditor } from "../floating-editor";
 import { LabelMultiSelectDropdown } from "./label-multi-select";
 import { formatRowsForSheets } from "./sheet-copy";
 import { rangeBetween, subtractRangeFromRanges, type CellRange } from "./selection-range";
+import { FLOW_FILTER_OPTIONS, matchesFlowFilter, type FlowFilter } from "./flow-filter";
 
 import { getColumns } from "./columns";
 import { SpreadsheetContextMenu } from "./context-menu";
@@ -63,12 +65,15 @@ interface SpreadsheetTableProps {
   onResolveDuplicate?: (rowIndex: number, action: "keep" | "remove") => void;
   onAutoMapRows?: (rowIndices: number[], useAI: boolean) => void;
   keywordMappings?: KeywordMapping[];
+  showTotals?: boolean;
+  onShowTotalsChange?: (checked: boolean) => void;
   emptyMessage?: string;
   loading?: boolean;
   loadingText?: string;
 }
 
 const RECENT_ACCOUNTS: string[] = [];
+const SORTABLE_COLUMN_IDS = new Set(["date", "categoryId", "amount", "item"]);
 
 export function SpreadsheetTable({
   data,
@@ -85,6 +90,8 @@ export function SpreadsheetTable({
   onResolveDuplicate,
   onAutoMapRows,
   keywordMappings = [],
+  showTotals: showTotalsProp,
+  onShowTotalsChange,
   emptyMessage = "No data available.",
   loading = false,
   loadingText = "Loading...",
@@ -96,8 +103,20 @@ export function SpreadsheetTable({
   const [editValue, setEditValue] = React.useState<string>("");
   const [rowSelection, setRowSelection] = React.useState<RowSelectionState>({});
   const [sorting, setSorting] = React.useState<SortingState>([]);
-  const [includeHeader, setIncludeHeader] = React.useState(true);
+  const [includeHeader, setIncludeHeader] = React.useState(false);
+  const [internalShowTotals, setInternalShowTotals] = React.useState(false);
+  const showTotals = showTotalsProp ?? internalShowTotals;
+  const handleShowTotalsChange = React.useCallback(
+    (checked: boolean) => {
+      if (showTotalsProp === undefined) {
+        setInternalShowTotals(checked);
+      }
+      onShowTotalsChange?.(checked);
+    },
+    [showTotalsProp, onShowTotalsChange],
+  );
   const [copyFlash, setCopyFlash] = React.useState(false);
+  const [flowFilter, setFlowFilter] = React.useState<FlowFilter>("all");
 
   // Ref to skip ghost row effect when data was just synced from props
   const skipGhostRowRef = React.useRef(false);
@@ -217,12 +236,18 @@ export function SpreadsheetTable({
   const table = useReactTable({
     data: tableData,
     columns,
+    // Stable ids so row keys / checkbox selection follow the row, not its
+    // position, when the table is sorted or filtered.
+    getRowId: (row) => row.id,
     getCoreRowModel: getCoreRowModel(),
+    getFilteredRowModel: getFilteredRowModel(),
     getSortedRowModel: getSortedRowModel(),
     onRowSelectionChange: setRowSelection,
     onSortingChange: setSorting,
     enableSortingRemoval: true,
-    state: { rowSelection, sorting },
+    globalFilterFn: (row, _columnId, filterValue: FlowFilter) =>
+      matchesFlowFilter(row.original, filterValue, categories),
+    state: { rowSelection, sorting, globalFilter: flowFilter },
   });
 
   // Virtualizer for row-level virtualization
@@ -245,7 +270,21 @@ export function SpreadsheetTable({
     selectionStats,
     isAnySingleCellSelected,
     selectionLabel,
-  } = useSpreadsheetSelection(tableData, columns);
+  } = useSpreadsheetSelection(
+    // Selection indices point at displayed rows, which may be a filtered /
+    // sorted subset of tableData — pass the displayed rows, not the full data.
+    table.getRowModel().rows.map((row) => row.original),
+    columns
+  );
+
+  // Cell selections are index-based, so they no longer point at the same
+  // cells once the visible row set changes — clear them with the filter or sort.
+  React.useEffect(() => {
+    setEditingCell(null);
+    setMultiSelections([]);
+    setSelectionAnchor(null);
+    setSelectionFocus(null);
+  }, [flowFilter, sorting, setMultiSelections, setSelectionAnchor, setSelectionFocus]);
 
   const isDragging = React.useRef(false);
   const isKeyboardNavigating = React.useRef(false);
@@ -575,7 +614,7 @@ export function SpreadsheetTable({
       const key = (colDef as { accessorKey: string }).accessorKey;
       if (!isColumnEditable(key)) return;
 
-      const row = tableData[rowIndex];
+      const row = table.getRowModel().rows[rowIndex]?.original;
       if (!row) return;
 
       if (viewMode === "grouped" && key === "item") {
@@ -598,7 +637,7 @@ export function SpreadsheetTable({
         setEditValue(val !== null && val !== undefined ? String(val) : "");
       }
     },
-    [columns, tableData, viewMode, onEditGroupedItems]
+    [columns, table, viewMode, onEditGroupedItems]
   );
 
   // Cell update is delegated to per-column handlers via the registry.
@@ -640,12 +679,12 @@ export function SpreadsheetTable({
   const saveAndMoveDown = React.useCallback(
     (rowIndex: number, colIndex: number, value?: string) => {
       saveEdit(rowIndex, colIndex, value);
-      const nextRow = Math.min(tableData.length - 1, rowIndex + 1);
+      const nextRow = Math.min(table.getRowModel().rows.length - 1, rowIndex + 1);
       setSelectionAnchor({ rowIndex: nextRow, colIndex });
       setSelectionFocus({ rowIndex: nextRow, colIndex });
       focusCell(nextRow, colIndex);
     },
-    [saveEdit, tableData, focusCell, setSelectionAnchor, setSelectionFocus]
+    [saveEdit, table, focusCell, setSelectionAnchor, setSelectionFocus]
   );
 
   const saveAndMoveRight = React.useCallback(
@@ -776,7 +815,7 @@ export function SpreadsheetTable({
                   e.stopPropagation();
                   e.preventDefault();
                   saveEdit(rowIndex, colIndex);
-                  const nextRow = Math.min(tableData.length - 1, rowIndex + 1);
+                  const nextRow = Math.min(table.getRowModel().rows.length - 1, rowIndex + 1);
                   focusCell(nextRow, colIndex);
                 }
               }}
@@ -960,7 +999,7 @@ export function SpreadsheetTable({
         copySelectionToClipboard();
       } else if (!isSelectCol) {
         // No range selection — copy single focused cell
-        const row = tableData[rIndex];
+        const row = table.getRowModel().rows[rIndex]?.original;
         if (row && key) {
           navigator.clipboard.writeText(getCellValue(row, key)).then(() => {
             setCopyFlash(true);
@@ -969,7 +1008,7 @@ export function SpreadsheetTable({
         }
       }
     },
-    [selectionRange, multiSelections, columns, tableData, copySelectionToClipboard, getCellValue]
+    [selectionRange, multiSelections, columns, table, copySelectionToClipboard, getCellValue]
   );
 
   const handlePasteAction = React.useCallback(() => {
@@ -1006,7 +1045,7 @@ export function SpreadsheetTable({
       if (e.key === "Enter") {
         e.preventDefault();
         saveEdit(rowIndex, colIndex);
-        const nextRow = Math.min(tableData.length - 1, rowIndex + 1);
+        const nextRow = Math.min(table.getRowModel().rows.length - 1, rowIndex + 1);
         setSelectionAnchor({ rowIndex: nextRow, colIndex });
         setSelectionFocus({ rowIndex: nextRow, colIndex });
         focusCell(nextRow, colIndex);
@@ -1097,7 +1136,7 @@ export function SpreadsheetTable({
       nextRow = Math.max(0, rowIndex - 1);
     } else if (e.key === "ArrowDown") {
       e.preventDefault();
-      nextRow = Math.min(tableData.length - 1, rowIndex + 1);
+      nextRow = Math.min(table.getRowModel().rows.length - 1, rowIndex + 1);
     } else if (e.key === "ArrowLeft") {
       e.preventDefault();
       nextCol = Math.max(0, colIndex - 1);
@@ -1106,7 +1145,7 @@ export function SpreadsheetTable({
       nextCol = Math.min(columns.length - 1, colIndex + 1);
     } else if (e.key === "Enter" && !isSelectCol) {
       e.preventDefault();
-      nextRow = Math.min(tableData.length - 1, rowIndex + 1);
+      nextRow = Math.min(table.getRowModel().rows.length - 1, rowIndex + 1);
     } else if (e.key === "F2" && !isSelectCol) {
       e.preventDefault();
       startEditing(rowIndex, colIndex);
@@ -1181,11 +1220,36 @@ export function SpreadsheetTable({
               Delete ({Object.keys(rowSelection).length})
             </Button>
           )}
+          <div className="flex items-center gap-1 mr-2" role="group" aria-label="Filter by cash flow">
+            {FLOW_FILTER_OPTIONS.map(({ value, label }) => (
+              <Button
+                key={value}
+                size="sm"
+                variant={flowFilter === value ? "secondary" : "ghost"}
+                onClick={() => setFlowFilter(value)}
+              >
+                {label}
+              </Button>
+            ))}
+          </div>
+          <div className="flex items-center space-x-2 mr-2">
+            <Checkbox
+              id="show-totals"
+              checked={showTotals}
+              onCheckedChange={(checked) => handleShowTotalsChange(checked === true)}
+            />
+            <label
+              htmlFor="show-totals"
+              className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70 text-muted-foreground"
+            >
+              Show totals
+            </label>
+          </div>
           <div className="flex items-center space-x-2 mr-2">
             <Checkbox
               id="include-header"
               checked={includeHeader}
-              onCheckedChange={(checked) => setIncludeHeader(checked as boolean)}
+              onCheckedChange={(checked) => setIncludeHeader(checked === true)}
             />
             <label
               htmlFor="include-header"
@@ -1229,11 +1293,14 @@ export function SpreadsheetTable({
                   <TableHead
                     key={header.id}
                     className="border-r border-border font-semibold text-muted-foreground p-0 px-2 h-10 select-none"
+                    aria-sort={SORTABLE_COLUMN_IDS.has(header.column.id)
+                      ? header.column.getIsSorted() === "asc" ? "ascending" : header.column.getIsSorted() === "desc" ? "descending" : "none"
+                      : undefined}
                     onClick={() => {
                       // Click on column header → select entire column
                       const colDef = columns[colIndex];
                       if (colDef?.id === "select") return;
-                      const lastRow = tableData.length - 1;
+                      const lastRow = table.getRowModel().rows.length - 1;
                       if (lastRow < 0) return;
                       setMultiSelections([]);
                       setSelectionAnchor({ rowIndex: 0, colIndex });
@@ -1241,7 +1308,25 @@ export function SpreadsheetTable({
                       focusCell(0, colIndex);
                     }}
                   >
-                    {header.isPlaceholder ? null : flexRender(header.column.columnDef.header, header.getContext())}
+                    {header.isPlaceholder ? null : SORTABLE_COLUMN_IDS.has(header.column.id) ? (
+                      <Button
+                        variant="ghost"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          header.column.toggleSorting(header.column.getIsSorted() === "asc");
+                        }}
+                        className="flex items-center p-0 h-10 w-full justify-start rounded-none hover:bg-transparent px-2 -mx-2"
+                      >
+                        {flexRender(header.column.columnDef.header, header.getContext())}
+                        {header.column.getIsSorted() === "asc" ? (
+                          <ArrowUp className="ml-2 h-4 w-4" />
+                        ) : header.column.getIsSorted() === "desc" ? (
+                          <ArrowDown className="ml-2 h-4 w-4" />
+                        ) : (
+                          <ArrowUpDown className="ml-2 h-4 w-4 opacity-50" />
+                        )}
+                      </Button>
+                    ) : flexRender(header.column.columnDef.header, header.getContext())}
                   </TableHead>
                 ))}
               </TableRow>
@@ -1410,7 +1495,6 @@ export function SpreadsheetTable({
         contextMenu={contextMenu}
         onClose={() => setContextMenu(null)}
         columns={columns}
-        tableData={tableData}
         setTableData={setTableData}
         table={table}
         selectionRange={selectionRange}
@@ -1418,7 +1502,17 @@ export function SpreadsheetTable({
         onDataChange={reportChange}
         handleCopyAction={handleCopyAction}
         handlePasteAction={handlePasteAction}
-        onAutoMapRows={onAutoMapRows}
+        onAutoMapRows={
+          onAutoMapRows
+            ? (indices, useAI) =>
+                // Context menu indices are displayed-row indices; the parent
+                // expects indices into its own (unfiltered) data array.
+                onAutoMapRows(
+                  indices.map((i) => table.getRowModel().rows[i]?.index ?? i),
+                  useAI,
+                )
+            : undefined
+        }
       />
     </div>
   );

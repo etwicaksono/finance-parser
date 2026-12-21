@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { format } from "date-fns";
-import { Check, ChevronsUpDown, Edit2, Plus, Trash2 } from "lucide-react";
+import { Check, ChevronsUpDown, Edit2, Plus, Search, Trash2 } from "lucide-react";
 import Swal from 'sweetalert2';
 import withReactContent from 'sweetalert2-react-content';
 
@@ -16,7 +16,7 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover";
 import { TransactionRow, SessionImage } from "@/types";
-import { getSessions, updateSession, deleteSession } from "@/actions/sessions";
+import { getSessions, updateSession, deleteSession } from "@/lib/api/client";
 import { toast } from "sonner";
 
 export interface SessionData {
@@ -39,9 +39,14 @@ export function SessionSwitcher({ currentSessionId, onSessionChange, onNewSessio
   const [sessions, setSessions] = React.useState<SessionData[]>([]);
   const [isEditing, setIsEditing] = React.useState(false);
   const [editName, setEditName] = React.useState("");
+  const [searchQuery, setSearchQuery] = React.useState("");
   const loadTokenRef = React.useRef<string | null>(null);
 
   const currentSession = sessions.find((s) => s.id === currentSessionId);
+  const normalizedQuery = searchQuery.trim().toLowerCase();
+  const filteredSessions = sessions.filter((session) =>
+    session.name.toLowerCase().includes(normalizedQuery)
+  );
 
   React.useEffect(() => {
     loadSessions();
@@ -61,7 +66,7 @@ export function SessionSwitcher({ currentSessionId, onSessionChange, onNewSessio
     onLoadingChange?.(true);
 
     try {
-      const { getSessionById } = await import("@/actions/sessions");
+      const { getSessionById } = await import("@/lib/api/client");
       const session = await getSessionById(id);
 
       // Discard if a newer selection or "New" has superseded this one
@@ -167,7 +172,13 @@ export function SessionSwitcher({ currentSessionId, onSessionChange, onNewSessio
         />
       ) : (
         <div className="flex items-center">
-          <Popover open={open} onOpenChange={setOpen}>
+          <Popover
+            open={open}
+            onOpenChange={(nextOpen) => {
+              setOpen(nextOpen);
+              if (nextOpen) setSearchQuery("");
+            }}
+          >
             <PopoverTrigger
               render={
                 <Button
@@ -181,12 +192,23 @@ export function SessionSwitcher({ currentSessionId, onSessionChange, onNewSessio
               <span className="truncate">{currentSession ? currentSession.name : "Pilih Sesi..."}</span>
               <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
             </PopoverTrigger>
-            <PopoverContent className="w-[300px] p-0" align="start">
+            <PopoverContent className="w-[300px] gap-0 p-0" align="start">
+              <div className="relative border-b p-2">
+                <Search aria-hidden="true" className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                <Input
+                  type="search"
+                  aria-label="Cari sesi berdasarkan nama"
+                  placeholder="Cari sesi..."
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  className="pl-8"
+                />
+              </div>
               <div className="max-h-[300px] overflow-auto py-1">
-                {sessions.length === 0 ? (
-                  <p className="p-4 text-sm text-center text-muted-foreground">Tidak ada sesi ditemukan.</p>
+                {filteredSessions.length === 0 ? (
+                  <p role="status" className="p-4 text-sm text-center text-muted-foreground">Tidak ada sesi ditemukan.</p>
                 ) : (
-                  sessions.map((session) => (
+                  filteredSessions.map((session) => (
                     <div
                       key={session.id}
                       className="flex items-center justify-between px-2 py-1.5 text-sm cursor-pointer hover:bg-accent hover:text-accent-foreground"

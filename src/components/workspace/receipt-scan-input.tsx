@@ -113,7 +113,7 @@ export function ReceiptScanInput({
       // We need to trigger the upload process outside the state updater
       // but using setTimeout to ensure the state has settled.
       setTimeout(async () => {
-        const { uploadImageToCloudinary } = await import("@/actions/cloudinary");
+        const { uploadImageToCloudinary } = await import("@/lib/api/client");
         for (const preview of newPreviews) {
            const reader = new FileReader();
            const base64Promise = new Promise<string>((resolve) => {
@@ -166,7 +166,7 @@ export function ReceiptScanInput({
       if (removed) {
         if (removed.file) URL.revokeObjectURL(removed.previewUrl);
         if (removed.cloudinaryUrl) {
-          import("@/actions/cloudinary").then(({ deleteImageFromCloudinary }) => {
+          import("@/lib/api/client").then(({ deleteImageFromCloudinary }) => {
             deleteImageFromCloudinary(removed.cloudinaryUrl!);
           });
         }
@@ -179,7 +179,7 @@ export function ReceiptScanInput({
     files.forEach((f) => {
       if (f.file) URL.revokeObjectURL(f.previewUrl);
       if (f.cloudinaryUrl) {
-        import("@/actions/cloudinary").then(({ deleteImageFromCloudinary }) => {
+        import("@/lib/api/client").then(({ deleteImageFromCloudinary }) => {
           deleteImageFromCloudinary(f.cloudinaryUrl!);
         });
       }

@@ -3,7 +3,7 @@
 import { useState, useEffect, useCallback, useRef } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { getSessionsPaginated, getSessionById, updateSessionName, deleteSession } from "@/actions/sessions";
+import { getSessionsPaginated, getSessionById, updateSessionName, deleteSession } from "@/lib/api/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
@@ -11,7 +11,7 @@ import {
   ArrowLeft, Search, ArrowUpDown, ArrowUp, ArrowDown, X,
   ChevronLeft, ChevronRight, Trash2, Edit2, Loader2,
   MessageSquare, ScanLine, FileText, ImageIcon, ExternalLink,
-  ZoomIn, ZoomOut,
+  ZoomIn, ZoomOut, BookOpen,
 } from "lucide-react";
 import { toast } from "sonner";
 import { format } from "date-fns";
@@ -233,6 +233,16 @@ export function HistoryClient() {
           </Link>
           <h1 className="text-lg font-semibold">Session History</h1>
         </div>
+        <a
+          href="/docs"
+          target="_blank"
+          rel="noopener noreferrer"
+          title="API Docs"
+          className="inline-flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-sm font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+        >
+          <BookOpen className="h-5 w-5" />
+          <span className="hidden sm:inline">API Docs</span>
+        </a>
       </header>
 
       {/* Main content: list + detail */}

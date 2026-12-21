@@ -106,7 +106,32 @@ const categoryHandler: ColumnHandler = {
 
     // Auto-adjust amount sign when category changes
     if (typeof row.amount === "number") {
+      const amountBefore = row.amount;
       row.amount = adjustAmountSign(row.amount, newVal, ctx, row.item ?? "");
+      // Temporary tracing for intermittent "expense category keeps a positive amount".
+      const itemText = (row.item ?? "").toLowerCase();
+      const matchedContraKeyword = ctx.contraKeywords.find((kw) => itemText.includes(kw.toLowerCase())) ?? null;
+      console.warn("[sign-action] category change", {
+        rowId: row.id,
+        item: row.item,
+        rawValue: value,
+        matchedId: matched?.id ?? null,
+        matchedSignType: matched?.signType ?? null,
+        amountType: typeof row.amount,
+        amountBefore,
+        amountAfter: row.amount,
+        matchedContraKeyword,
+      });
+    } else {
+      // Temporary tracing: a non-numeric amount skips the sign adjustment entirely.
+      console.warn("[sign-action] category change — amount is not a number", {
+        rowId: row.id,
+        item: row.item,
+        rawValue: value,
+        matchedId: matched?.id ?? null,
+        amountType: typeof row.amount,
+        amount: row.amount,
+      });
     }
   },
   getCellValue: (row, ctx) =>

@@ -1,8 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { getMappings, addMapping, deleteMapping } from "@/actions/mappings";
-import { getCategories } from "@/actions/categories";
+import { getMappings, addMapping, deleteMapping, getCategories } from "@/lib/api/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Trash2, Plus, Loader2 } from "lucide-react";

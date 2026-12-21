@@ -23,12 +23,6 @@ export interface LabelOption {
   bgColor?: string;
 }
 
-export interface SuggestionResult {
-  categoryId?: string;
-  accountId?: string;
-  confidence: number;
-}
-
 export interface SessionImage {
   id: string;
   url: string;
@@ -77,9 +71,4 @@ export interface SessionMetadata {
   translateNames?: boolean;
   chatParseBatches?: ChatParseBatch[];
   jsonParseBatches?: ChatParseBatch[];
-}
-
-export interface ParserResult {
-  transactions: TransactionRow[];
-  errors: string[];
 }

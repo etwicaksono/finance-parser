@@ -7,7 +7,6 @@ interface SpreadsheetContextMenuProps {
   contextMenu: { x: number; y: number; rowIndex: number; colIndex: number } | null;
   onClose: () => void;
   columns: ColumnDef<TransactionRow>[];
-  tableData: TransactionRow[];
   setTableData: React.Dispatch<React.SetStateAction<TransactionRow[]>>;
   table: ReactTable<TransactionRow>;
   selectionRange: { minRow: number; maxRow: number; minCol: number; maxCol: number } | null;
@@ -22,7 +21,6 @@ export function SpreadsheetContextMenu({
   contextMenu,
   onClose,
   columns,
-  tableData,
   setTableData,
   table,
   selectionRange,
@@ -36,9 +34,38 @@ export function SpreadsheetContextMenu({
 
   const colDef = columns[contextMenu.colIndex];
   const key = colDef && "accessorKey" in colDef ? (colDef as { accessorKey: string }).accessorKey : null;
-  const row = tableData[contextMenu.rowIndex];
+  const row = table.getRowModel().rows[contextMenu.rowIndex]?.original;
   const isDateColumn = key === "date";
   const isDateWarning = isDateColumn && row?.isDateAmbiguous;
+
+  // Cell selections and contextMenu.rowIndex are displayed-row indices (the
+  // sorted / filtered view). Resolve them to stable row ids via the current
+  // row model so data updates never depend on positional assumptions.
+  const updateSelectedRows = (update: (row: TransactionRow) => TransactionRow) => {
+    const rows = table.getRowModel().rows;
+    const indices = new Set<number>();
+    const ranges = [...multiSelections];
+    if (selectionRange) ranges.push(selectionRange);
+    if (ranges.length > 0) {
+      for (const range of ranges) {
+        for (let r = range.minRow; r <= range.maxRow; r++) indices.add(r);
+      }
+    } else {
+      indices.add(contextMenu.rowIndex);
+    }
+
+    const ids = new Set<string>();
+    for (const r of indices) {
+      const id = rows[r]?.original.id;
+      if (id !== undefined) ids.add(id);
+    }
+
+    setTableData((prev) => {
+      const newData = prev.map((row) => (ids.has(row.id) ? update(row) : row));
+      onDataChange?.(newData);
+      return newData;
+    });
+  };
 
   return (
     <div
@@ -53,31 +80,7 @@ export function SpreadsheetContextMenu({
         <button
           className="w-full text-left px-4 py-2 hover:bg-zinc-100 dark:hover:bg-zinc-700 transition-colors flex items-center gap-2 text-green-600"
           onClick={() => {
-            setTableData((prev) => {
-              const newData = [...prev];
-              const selectedRows = new Set<number>();
-              const ranges = [...multiSelections];
-              if (selectionRange) ranges.push(selectionRange);
-              if (ranges.length > 0) {
-                for (const range of ranges) {
-                  for (let r = range.minRow; r <= range.maxRow; r++) {
-                    selectedRows.add(r);
-                  }
-                }
-              } else {
-                selectedRows.add(contextMenu.rowIndex);
-              }
-
-              for (const r of selectedRows) {
-                const rowData = table.getRowModel().rows[r];
-                if (rowData) {
-                  const origIndex = rowData.index;
-                  newData[origIndex] = { ...newData[origIndex]!, isDateAmbiguous: false };
-                }
-              }
-              onDataChange?.(newData);
-              return newData;
-            });
+            updateSelectedRows((r) => ({ ...r, isDateAmbiguous: false }));
             onClose();
           }}
         >
@@ -88,43 +91,11 @@ export function SpreadsheetContextMenu({
         <button
           className="w-full text-left px-4 py-2 hover:bg-zinc-100 dark:hover:bg-zinc-700 transition-colors flex items-center gap-2 text-blue-600 dark:text-blue-400"
           onClick={() => {
-            setTableData((prev) => {
-              const newData = [...prev];
-              const selectedRows = new Set<number>();
-              const ranges = [...multiSelections];
-              if (selectionRange) ranges.push(selectionRange);
-              if (ranges.length > 0) {
-                for (const range of ranges) {
-                  for (let r = range.minRow; r <= range.maxRow; r++) {
-                    selectedRows.add(r);
-                  }
-                }
-              } else {
-                selectedRows.add(contextMenu.rowIndex);
-              }
-
-              for (const r of selectedRows) {
-                const rowData = table.getRowModel().rows[r];
-                if (rowData) {
-                  const origIndex = rowData.index;
-                  const currDate = newData[origIndex]?.date;
-                  if (currDate) {
-                    const parts = currDate.split("-");
-                    if (parts.length === 3) {
-                      const y = parts[0];
-                      const m = parts[1];
-                      const d = parts[2];
-                      newData[origIndex] = {
-                        ...newData[origIndex]!,
-                        date: `${y}-${d}-${m}`,
-                        isDateAmbiguous: false,
-                      };
-                    }
-                  }
-                }
-              }
-              onDataChange?.(newData);
-              return newData;
+            updateSelectedRows((r) => {
+              const parts = r.date.split("-");
+              if (parts.length !== 3) return r;
+              const [y, m, d] = parts;
+              return { ...r, date: `${y}-${d}-${m}`, isDateAmbiguous: false };
             });
             onClose();
           }}

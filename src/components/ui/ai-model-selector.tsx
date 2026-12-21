@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { AiProviderType, AiSettingsConfig } from "@/actions/ai-settings";
+import { AiProviderType, AiSettingsConfig } from "@/lib/api/client";
 import { Key, Server, ChevronsUpDown, Check } from "lucide-react";
 import { cn } from "@/lib/utils";
 

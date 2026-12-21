@@ -8,7 +8,7 @@ import {
   deleteKeywordCleaningRule,
   updateKeywordCleaningRule,
   seedDefaultKeywordCleaningRules,
-} from "@/actions/keyword-cleaning-rules";
+} from "@/lib/api/client";
 import type { KeywordCleaningRuleType } from "@/lib/keyword-utils";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";

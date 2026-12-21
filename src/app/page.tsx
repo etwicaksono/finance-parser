@@ -1,16 +1,21 @@
-import { getCategories } from "@/actions/categories";
-import { getAccounts } from "@/actions/accounts";
-import { getLabels } from "@/actions/labels";
-import { getAllMappings } from "@/actions/mappings";
-import { getContraKeywords } from "@/actions/contra-keywords";
-import { getKeywordCleaningRules } from "@/actions/keyword-cleaning-rules";
-import { getSessionById } from "@/actions/sessions";
+import { getCategories } from "@/services/categories";
+import { getAccounts } from "@/services/accounts";
+import { getLabels } from "@/services/labels";
+import { getAllMappings } from "@/services/mappings";
+import { getContraKeywords } from "@/services/contra-keywords";
+import { getKeywordCleaningRules } from "@/services/keyword-cleaning-rules";
+import { getSessionById } from "@/services/sessions";
+import { getAiSettings } from "@/services/ai-settings";
 import { HomeClient } from "@/components/workspace/home-client";
-import { CategoryOption, AccountOption, LabelOption, CategorySign } from "@/types";
+import {
+  CategoryOption,
+  AccountOption,
+  LabelOption,
+  CategorySign,
+} from "@/types";
 import { KeywordMapping } from "@/features/suggestions/types";
-import { getAiSettings } from "@/actions/ai-settings";
 
-export const dynamic = 'force-dynamic';
+export const dynamic = "force-dynamic";
 
 export default async function HomePage({
   searchParams,
@@ -20,7 +25,16 @@ export default async function HomePage({
   const params = await searchParams;
   const sessionParam = params.session;
 
-  const [categoriesRes, accountsRes, labelsRes, mappingsRes, defaultAiSettings, contraKeywordsRes, cleaningRulesRes, sessionRes] = await Promise.all([
+  const [
+    categoriesRes,
+    accountsRes,
+    labelsRes,
+    mappingsRes,
+    defaultAiSettings,
+    contraKeywordsRes,
+    cleaningRulesRes,
+    sessionRes,
+  ] = await Promise.all([
     getCategories(),
     getAccounts(),
     getLabels(),
@@ -31,16 +45,20 @@ export default async function HomePage({
     sessionParam ? getSessionById(sessionParam) : Promise.resolve(null),
   ]);
 
-  const categories: CategoryOption[] = (categoriesRes.data || []).map((cat) => ({
-    id: cat.id,
-    name: cat.name,
-    ...(cat.signType ? { signType: cat.signType as CategorySign } : {}),
-  }));
+  const categories: CategoryOption[] = (categoriesRes.data || []).map(
+    (cat) => ({
+      id: cat.id,
+      name: cat.name,
+      ...(cat.signType ? { signType: cat.signType as CategorySign } : {}),
+    })
+  );
 
-  const accounts: AccountOption[] = (accountsRes.data || []).map((acc: { id: string; name: string }) => ({
-    id: acc.id,
-    name: acc.name,
-  }));
+  const accounts: AccountOption[] = (accountsRes.data || []).map(
+    (acc: { id: string; name: string }) => ({
+      id: acc.id,
+      name: acc.name,
+    })
+  );
 
   const labels: LabelOption[] = (labelsRes.data || []).map((label) => ({
     id: label.id,
@@ -49,19 +67,35 @@ export default async function HomePage({
     ...(label.bgColor ? { bgColor: label.bgColor } : {}),
   }));
 
-  const mappings: KeywordMapping[] = (mappingsRes.data || []).map((m: { keyword: string; categoryId: string | null; labelIds?: string[]; usageCount?: number }) => ({
-    keyword: m.keyword,
-    categoryId: m.categoryId,
-    labelIds: m.labelIds ?? [],
-    usageCount: m.usageCount || 0,
-  }));
+  const mappings: KeywordMapping[] = (mappingsRes.data || []).map(
+    (m: {
+      keyword: string;
+      categoryId: string | null;
+      labelIds?: string[];
+      usageCount?: number;
+    }) => ({
+      keyword: m.keyword,
+      categoryId: m.categoryId,
+      labelIds: m.labelIds ?? [],
+      usageCount: m.usageCount || 0,
+    })
+  );
 
-  const geminiModels = process.env.GEMINI_MODELS?.split(",") || ["gemini-2.5-flash"];
-  const swiftrouterModels = process.env.SWIFTROUTER_MODELS?.split(",") || ["google/gemini-2.5-flash"];
+  const geminiModels = process.env.GEMINI_MODELS?.split(",") || [
+    "gemini-2.5-flash",
+  ];
+  const swiftrouterModels = process.env.SWIFTROUTER_MODELS?.split(",") || [
+    "google/gemini-2.5-flash",
+  ];
 
-  const contraKeywords = (contraKeywordsRes.data || []).map((k: { keyword: string }) => k.keyword);
+  const contraKeywords = (contraKeywordsRes.data || []).map(
+    (k: { keyword: string }) => k.keyword
+  );
 
-  const cleaningRules = cleaningRulesRes.data ?? { quantityUnits: [], discountPrefixes: [] };
+  const cleaningRules = cleaningRulesRes.data ?? {
+    quantityUnits: [],
+    discountPrefixes: [],
+  };
 
   return (
     <HomeClient

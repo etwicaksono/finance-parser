@@ -6,7 +6,7 @@ import {
   addCategory,
   deleteCategory,
   updateCategory,
-} from "@/actions/categories";
+} from "@/lib/api/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Trash2, Plus, Loader2 } from "lucide-react";

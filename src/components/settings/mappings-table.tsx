@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect, useCallback, useRef } from "react";
-import { getMappings, addMapping, deleteMapping, updateMapping, updateMappingLabels, cleanupMappings } from "@/actions/mappings";
+import { getMappings, addMapping, deleteMapping, updateMapping, updateMappingLabels, cleanupMappings } from "@/lib/api/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Trash2, Plus, Loader2, ChevronLeft, ChevronRight, Search, Check, ChevronsUpDown, Sparkles, ArrowUpDown, ArrowUp, ArrowDown, X } from "lucide-react";

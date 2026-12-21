@@ -11,6 +11,7 @@ import {
   ArrowLeft,
   Key,
   Sparkles,
+  BookOpen,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -62,6 +63,16 @@ export function SettingsShell({
             System Settings
           </span>
         </div>
+        <a
+          href="/docs"
+          target="_blank"
+          rel="noopener noreferrer"
+          title="API Docs"
+          className="ml-auto inline-flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-sm font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+        >
+          <BookOpen className="h-5 w-5" />
+          <span className="hidden sm:inline">API Docs</span>
+        </a>
       </header>
 
       <div className="flex flex-1 overflow-hidden">

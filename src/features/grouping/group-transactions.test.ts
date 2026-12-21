@@ -297,6 +297,35 @@ describe("applyGroupedChanges (grouped -> raw)", () => {
     expect(result.rawTransactions.find((r) => r.id === "3")?.labelIds).toEqual([]);
   });
 
+  it("fans a date-ambiguity confirmation out to the group's raw rows", () => {
+    const target = display.find((g) => g.accountId === ACC_BCA)!;
+    const edited = display.map((g) =>
+      g.id === target.id ? { ...g, isDateAmbiguous: false } : g,
+    );
+
+const result = applyGroupedChanges(edited, display, raw, {});
+
+    expect(result.rawTransactions.find((r) => r.id === "1")?.isDateAmbiguous).toBe(false);
+    expect(result.rawTransactions.find((r) => r.id === "2")?.isDateAmbiguous).toBe(false);
+    // Untouched group keeps its ambiguity flag
+    expect(result.rawTransactions.find((r) => r.id === "3")?.isDateAmbiguous).toBeUndefined();
+  });
+
+  it("propagates a swapped date together with its confirmation", () => {
+    const target = display.find((g) => g.accountId === ACC_BCA)!;
+    const edited = display.map((g) =>
+      g.id === target.id ? { ...g, date: "2026-16-05", isDateAmbiguous: false } : g,
+    );
+
+const result = applyGroupedChanges(edited, display, raw, {});
+
+    for (const id of ["1", "2"]) {
+      const updated = result.rawTransactions.find((r) => r.id === id);
+      expect(updated?.date).toBe("2026-16-05");
+      expect(updated?.isDateAmbiguous).toBe(false);
+    }
+  });
+
   it("records an amount edit as a group override without touching raw amounts", () => {
     const target = display.find((g) => g.accountId === ACC_BCA)!;
     const edited = display.map((g) => (g.id === target.id ? { ...g, amount: -99000 } : g));

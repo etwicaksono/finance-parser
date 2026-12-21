@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { getAccounts, addAccount, deleteAccount, updateAccount } from "@/actions/accounts";
+import { getAccounts, addAccount, deleteAccount, updateAccount } from "@/lib/api/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Trash2, Plus, Loader2 } from "lucide-react";

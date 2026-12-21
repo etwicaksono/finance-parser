@@ -95,8 +95,9 @@ export interface GroupedChangesResult {
 
 /**
  * Writes edits made in Grouped View back onto the underlying raw transactions.
- * Amount edits become group overrides; date/category/account edits fan out to
- * every raw row of the group; deleted groups drop all their raw rows.
+ * Amount edits become group overrides; date/category/account/label edits and
+ * date-ambiguity confirmations fan out to every raw row of the group; deleted
+ * groups drop all their raw rows.
  */
 export function applyGroupedChanges(
   newData: TransactionRow[],
@@ -139,10 +140,12 @@ export function applyGroupedChanges(
     const categoryChanged = oldRow.categoryId !== newRow.categoryId;
     const accountChanged = oldRow.accountId !== newRow.accountId;
     const dateChanged = oldRow.date !== newRow.date;
+    const dateAmbiguityChanged =
+      oldRow.isDateAmbiguous !== newRow.isDateAmbiguous && newRow.isDateAmbiguous !== undefined;
     const labelChanged =
       (oldRow.labelIds ?? []).join("|") !== (newRow.labelIds ?? []).join("|");
 
-    if (categoryChanged || accountChanged || dateChanged || labelChanged) {
+    if (categoryChanged || accountChanged || dateChanged || dateAmbiguityChanged || labelChanged) {
       updatedRaw = updatedRaw.map((rawRow) => {
         if (newRow.rawItemIds?.includes(rawRow.id)) {
           return {
@@ -150,6 +153,8 @@ export function applyGroupedChanges(
             ...(categoryChanged && { categoryId: newRow.categoryId }),
             ...(accountChanged && { accountId: newRow.accountId }),
             ...(dateChanged && { date: newRow.date }),
+            // Confirming / flagging the group's date applies to every raw row in it.
+            ...(dateAmbiguityChanged && { isDateAmbiguous: newRow.isDateAmbiguous }),
             ...(labelChanged && { labelIds: newRow.labelIds ?? [] }),
           };
         }

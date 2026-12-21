@@ -2,10 +2,10 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { login } from "@/actions/auth";
+import { login } from "@/lib/api/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Lock, LogIn, Loader2, Eye, EyeOff } from "lucide-react";
+import { Lock, LogIn, Loader2, Eye, EyeOff, BookOpen } from "lucide-react";
 import { toast } from "sonner";
 import { ErrorToast } from "@/components/ui/error-toast";
 
@@ -81,6 +81,18 @@ export default function LoginPage() {
             Masuk
           </Button>
         </form>
+
+        <div className="mt-6 text-center">
+          <a
+            href="/docs"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-1.5 text-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
+          >
+            <BookOpen className="h-4 w-4" />
+            Dokumentasi API
+          </a>
+        </div>
       </div>
     </div>
   );

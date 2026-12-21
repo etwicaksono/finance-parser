@@ -1,6 +1,6 @@
 import * as React from "react";
 import { ColumnDef } from "@tanstack/react-table";
-import { ArrowUp, ArrowDown, ArrowUpDown, AlertTriangle, Check, Trash, Plus, Trash2 } from "lucide-react";
+import { AlertTriangle, Check, Trash, Plus, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -28,6 +28,8 @@ export function getColumns({
   onEditGroupedItems,
   onResolveDuplicate,
 }: GetColumnsProps): ColumnDef<TransactionRow>[] {
+  const categoryNames = new Map(categories.map((category) => [category.id, category.name]));
+
   return [
     {
       id: "select",
@@ -59,28 +61,7 @@ export function getColumns({
       accessorKey: "date",
       size: 120,
       minSize: 100,
-      header: ({ column }) => {
-        const isSorted = column.getIsSorted();
-        return (
-          <Button
-            variant="ghost"
-            onClick={(e) => {
-              e.stopPropagation();
-              column.toggleSorting(isSorted === "asc");
-            }}
-            className="flex items-center p-0 h-10 w-full justify-start rounded-none hover:bg-transparent px-2 -mx-2"
-          >
-            Date
-            {isSorted === "asc" ? (
-              <ArrowUp className="ml-2 h-4 w-4" />
-            ) : isSorted === "desc" ? (
-              <ArrowDown className="ml-2 h-4 w-4" />
-            ) : (
-              <ArrowUpDown className="ml-2 h-4 w-4 opacity-50" />
-            )}
-          </Button>
-        );
-      },
+      header: "Date",
       cell: (info) => {
         const row = info.row.original;
         return (
@@ -112,6 +93,11 @@ export function getColumns({
       size: 150,
       minSize: 100,
       header: "Category",
+      sortingFn: (rowA, rowB) => {
+        const nameA = categoryNames.get(rowA.original.categoryId ?? "") || "-";
+        const nameB = categoryNames.get(rowB.original.categoryId ?? "") || "-";
+        return nameA.localeCompare(nameB, "id", { sensitivity: "base" });
+      },
       cell: (info) => {
         const val = info.getValue() as string;
         return categories.find((c) => c.id === val)?.name || "-";
@@ -156,6 +142,7 @@ export function getColumns({
       size: 110,
       minSize: 80,
       header: "Amount",
+      sortingFn: (rowA, rowB) => (rowA.original.amount ?? 0) - (rowB.original.amount ?? 0),
       cell: (info) => {
         const val = info.getValue() as number | null;
         return val !== null ? val.toLocaleString("id-ID") : "";
@@ -164,6 +151,7 @@ export function getColumns({
     {
       accessorKey: "item",
       header: "Item",
+      sortingFn: "text",
       cell: (info) => {
         const row = info.row.original;
         const isDup = row.isDuplicate;

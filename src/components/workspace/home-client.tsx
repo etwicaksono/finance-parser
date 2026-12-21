@@ -5,14 +5,21 @@ import { AppShell } from "@/components/layout/app-shell";
 import { MainWorkspace } from "@/components/layout/main-workspace";
 import { WhatsAppInput } from "@/components/workspace/whatsapp-input";
 import { SpreadsheetTable } from "@/components/workspace/spreadsheet";
+import { computeIncomeExpenseTotals, formatTotalAmount } from "@/components/workspace/spreadsheet/totals";
 import { TransactionRow, CategoryOption, AccountOption, LabelOption, SessionImage } from "@/types";
 import { parseChat } from "@/features/parser/chat-parser";
 import { suggestCategory } from "@/features/suggestions/category-suggester";
 import { detectDuplicates } from "@/features/validation/duplicate-detector";
 import { format } from "date-fns";
 import { KeywordMapping } from "@/features/suggestions/types";
-import { batchClassifyTransactions } from "@/actions/classify";
-import { addMapping, batchAddMappings, upsertMappingLabelsByKeyword } from "@/actions/mappings";
+import {
+  addMapping,
+  batchAddMappings,
+  batchClassifyTransactions,
+  scanReceiptImages,
+  upsertMappingLabelsByKeyword,
+  type AiSettingsConfig,
+} from "@/lib/api/client";
 import { cleanKeyword, type KeywordCleaningRules } from "@/lib/keyword-utils";
 import { isIsoDateAmbiguous } from "@/features/parser/date-parser";
 import { formatPriceAnnotation } from "@/features/parser/price-annotation";
@@ -20,12 +27,10 @@ import * as React from "react";
 import { ReceiptScanInput } from "@/components/workspace/receipt-scan-input";
 import { GroupedItemsModal } from "./grouped-items-modal";
 import { ManualJsonInput } from "@/components/workspace/manual-json-input";
-import { scanReceiptImages } from "@/actions/scan-receipt";
 import { toast } from "sonner";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ErrorToast } from "@/components/ui/error-toast";
 import { AiModelSelector } from "@/components/ui/ai-model-selector";
-import { AiSettingsConfig } from "@/actions/ai-settings";
 import { WorkspaceSettingsDropdown } from "@/components/workspace/workspace-settings";
 import { useWorkspaceSettings } from "@/hooks/useWorkspaceSettings";
 import { playNotification } from "@/features/audio/notification-sounds";
@@ -100,6 +105,7 @@ export function HomeClient({
   const [sourceFilter, setSourceFilter] = useState<string>("all");
   const [receiptFilter, setReceiptFilter] = useState<string>("all");
   const [categoryFilter, setCategoryFilter] = useState<string[]>(() => ["unmapped", ...initialCategories.map(c => c.id)]);
+  const [showTotals, setShowTotals] = useState(false);
 
   // Refs to hold latest filter values so callbacks can be stable (useCallback with [])
   const sourceFilterRef = React.useRef(sourceFilter);
@@ -122,7 +128,7 @@ export function HomeClient({
 
   React.useEffect(() => {
     setIsLoadingSession(true);
-    import("@/actions/sessions").then(async ({ getSessions, getSessionById }) => {
+    import("@/lib/api/client").then(async ({ getSessions, getSessionById }) => {
       // If a specific session was requested via ?session=uuid, load it
       if (initialSessionId) {
         const sess = await getSessionById(initialSessionId);
@@ -178,7 +184,7 @@ export function HomeClient({
     if (isCreatingSessionRef.current) return null;
     isCreatingSessionRef.current = true;
     try {
-      const { createSession, getSessions, getSessionById, updateSession } = await import("@/actions/sessions");
+      const { createSession, getSessions, getSessionById, updateSession } = await import("@/lib/api/client");
       const { format } = await import("date-fns");
       const name = `Parsing - ${format(new Date(), "dd MMM yyyy HH:mm")}`;
 
@@ -226,7 +232,7 @@ export function HomeClient({
     }
     
     const timer = setTimeout(() => {
-      import("@/actions/sessions").then(({ updateSession }) => {
+      import("@/lib/api/client").then(({ updateSession }) => {
         updateSession(currentSessionId, { data: rawTransactions, images: sessionImages, metadata: sessionMetadata as Record<string, unknown> }).catch(console.error);
       });
     }, 2000);
@@ -235,7 +241,7 @@ export function HomeClient({
 
 
 
-  const processRawRows = async (rawRows: TransactionRow[]) => {
+  const processRawRows = async (rawRows: TransactionRow[], useAI = true) => {
     await ensureSession();
     setProcessingText("Mapping local data...");
     await new Promise((resolve) => setTimeout(resolve, 50));
@@ -281,7 +287,7 @@ export function HomeClient({
         return row;
       });
 
-      if (itemsToClassify.length > 0) {
+      if (useAI && itemsToClassify.length > 0) {
         setProcessingText("Auto-categorizing via AI...");
         try {
           const aiResults = await batchClassifyTransactions(itemsToClassify, localAiConfig);
@@ -398,6 +404,11 @@ export function HomeClient({
     if (viewMode === "raw") return result;
     return computeGroupedTransactions(result, groupAmountOverrides);
   }, [rawTransactions, viewMode, groupAmountOverrides, computeGroupedTransactions, sourceFilter, receiptFilter, categoryFilter]);
+
+  const incomeExpenseTotals = React.useMemo(
+    () => computeIncomeExpenseTotals(displayTransactions, initialCategories),
+    [displayTransactions, initialCategories],
+  );
 
   const handleAutoMapRows = async (rowIndices: number[], useAI: boolean) => {
     const rowsToMap = rowIndices.map(idx => displayTransactions[idx]).filter(Boolean);
@@ -580,7 +591,7 @@ export function HomeClient({
         source: "chat",
         receiptName: batchName,
       }));
-      await processRawRows(rawRows);
+      await processRawRows(rawRows, false);
     } catch (error: unknown) {
       console.error(error);
       toast.error(error instanceof Error ? error.message : "Failed to parse text");
@@ -679,7 +690,7 @@ export function HomeClient({
         source: "manual",
         receiptName: batchName,
       }));
-      await processRawRows(rawRows);
+      await processRawRows(rawRows, false);
     } catch (error: unknown) {
       console.error(error);
       toast.error("Format JSON tidak sesuai.");
@@ -691,7 +702,7 @@ export function HomeClient({
 
   const handleAiConfigChange = (newConfig: AiSettingsConfig) => {
     setLocalAiConfig(newConfig);
-    import("@/actions/ai-settings").then(({ saveAiSettings }) => {
+    import("@/lib/api/client").then(({ saveAiSettings }) => {
       saveAiSettings(newConfig).catch(console.error);
     });
   };
@@ -710,7 +721,7 @@ export function HomeClient({
                 </TabsList>
                 <WorkspaceSettingsDropdown />
               </div>
-              {activeTab !== "manual" && (
+              {activeTab == "scan" && (
                 <div className="bg-muted/30 rounded-lg p-3 border w-full">
                   <AiModelSelector
                     compact
@@ -808,6 +819,26 @@ export function HomeClient({
                   selectedValues={categoryFilter}
                   onSelectedValuesChange={setCategoryFilter}
                 />
+
+                {showTotals && (
+                  <div
+                    className="flex h-9 shrink-0 flex-col justify-center gap-0.5 rounded-md border border-border bg-muted/40 px-2.5 text-[11px] leading-none shadow-sm"
+                    aria-label="Total income dan total expense"
+                  >
+                    <div className="flex items-center justify-between gap-2 whitespace-nowrap">
+                      <span className="text-muted-foreground">Total Income</span>
+                      <span className="font-semibold tabular-nums text-income">
+                        {formatTotalAmount(incomeExpenseTotals.income)}
+                      </span>
+                    </div>
+                    <div className="flex items-center justify-between gap-2 whitespace-nowrap">
+                      <span className="text-muted-foreground">Total Expense</span>
+                      <span className="font-semibold tabular-nums text-expense">
+                        {formatTotalAmount(incomeExpenseTotals.expense)}
+                      </span>
+                    </div>
+                  </div>
+                )}
               </div>
               
               <div className="shrink-0">
@@ -829,6 +860,8 @@ export function HomeClient({
             </div>
             <SpreadsheetTable
               data={displayTransactions}
+              showTotals={showTotals}
+              onShowTotalsChange={setShowTotals}
               viewMode={viewMode}
               categories={initialCategories}
               accounts={initialAccounts}
