@@ -8,18 +8,25 @@ import Swal from "sweetalert2";
 import { toast } from "sonner";
 import { ChatParseBatch } from "@/types";
 import PROMPTS from "@/data/ai-prompts.json";
+import { parseAiJsonRows, type ParsedRow } from "@/features/parser/ai-json-response";
 
-const RECEIPT_TRANSLATE_PROMPT_ID = "receipt_translate";
+// Varian prompt khusus untuk ditempel ke ChatGPT/Gemini web (outputnya diminta
+// dalam blok ```json```) agar hasil jawabannya bisa langsung disalin ke sini.
+// Prompt yang dipakai API (id "receipt_translate") tidak diubah sama sekali.
+const COPY_PROMPT_IDS = ["receipt_translate_chat", "receipt_translate"];
 
-const getPromptText = (id: string): string | null => {
-  const prompt = PROMPTS.find((p) => p.id === id);
-  return prompt?.text ?? null;
+const getPromptText = (ids: string[]): string | null => {
+  for (const id of ids) {
+    const text = PROMPTS.find((p) => p.id === id)?.text;
+    if (text) return text;
+  }
+  return null;
 };
 
 interface ManualJsonInputProps {
   value?: string;
   onChange?: (value: string) => void;
-  onParse?: (rows: { date: string | null; item: string; amount: number }[], batchName: string) => void;
+  onParse?: (rows: ParsedRow[], batchName: string) => void;
   onClearOutput?: () => void;
   onRemoveBatch?: (batchName: string) => void;
   parseBatches?: ChatParseBatch[];
@@ -54,17 +61,7 @@ export function ManualJsonInput({ value, onChange, onParse, onClearOutput, onRem
     if (!onParse || !jsonText.trim()) return;
 
     try {
-      let cleanJson = jsonText.trim();
-      if (cleanJson.startsWith("```json")) {
-        cleanJson = cleanJson.replace(/^```json/, "").replace(/```$/, "").trim();
-      } else if (cleanJson.startsWith("```")) {
-        cleanJson = cleanJson.replace(/^```/, "").replace(/```$/, "").trim();
-      }
-
-      const parsed = JSON.parse(cleanJson);
-      if (!Array.isArray(parsed)) {
-        throw new Error("JSON harus berupa array []");
-      }
+      const parsed = parseAiJsonRows(jsonText);
 
       const currentHighest = batches.reduce((max, b) => {
         const match = b.name.match(/^JSON (\d+)$/);
@@ -112,9 +109,9 @@ export function ManualJsonInput({ value, onChange, onParse, onClearOutput, onRem
   };
 
   const handleCopyPrompt = async () => {
-    const promptText = getPromptText(RECEIPT_TRANSLATE_PROMPT_ID);
+    const promptText = getPromptText(COPY_PROMPT_IDS);
     if (!promptText) {
-      toast.error(`Prompt "${RECEIPT_TRANSLATE_PROMPT_ID}" tidak ditemukan.`);
+      toast.error("Prompt " + COPY_PROMPT_IDS[0] + " tidak ditemukan.");
       return;
     }
 
@@ -144,7 +141,7 @@ export function ManualJsonInput({ value, onChange, onParse, onClearOutput, onRem
             size="sm"
             onClick={handleCopyPrompt}
             className="ml-auto h-7 text-xs px-2 font-normal"
-            title="Salin prompt AI untuk translate singkatan nota"
+            title="Salin prompt untuk ditempel ke ChatGPT/Gemini (output langsung bisa disalin ke sini)"
           >
             {promptCopied ? (
               <ClipboardCheck className="mr-1 h-3.5 w-3.5 text-primary" />
