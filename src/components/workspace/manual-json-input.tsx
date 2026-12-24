@@ -1,11 +1,20 @@
 "use client";
 
 import { useState, useCallback } from "react";
-import { Play, FileJson, X, CheckCircle, Eye, ArrowLeft } from "lucide-react";
+import { Play, FileJson, X, CheckCircle, Eye, ArrowLeft, ClipboardCopy, ClipboardCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import Swal from "sweetalert2";
+import { toast } from "sonner";
 import { ChatParseBatch } from "@/types";
+import PROMPTS from "@/data/ai-prompts.json";
+
+const RECEIPT_TRANSLATE_PROMPT_ID = "receipt_translate";
+
+const getPromptText = (id: string): string | null => {
+  const prompt = PROMPTS.find((p) => p.id === id);
+  return prompt?.text ?? null;
+};
 
 interface ManualJsonInputProps {
   value?: string;
@@ -21,6 +30,7 @@ export function ManualJsonInput({ value, onChange, onParse, onClearOutput, onRem
   const [internalJsonText, setInternalJsonText] = useState("");
   const [internalBatches, setInternalBatches] = useState<ChatParseBatch[]>([]);
   const [reviewingBatchId, setReviewingBatchId] = useState<string | null>(null);
+  const [promptCopied, setPromptCopied] = useState(false);
 
   const jsonText = value !== undefined ? value : internalJsonText;
   const batches = externalBatches ?? internalBatches;
@@ -101,6 +111,23 @@ export function ManualJsonInput({ value, onChange, onParse, onClearOutput, onRem
     if (onRemoveBatch) onRemoveBatch(batch.name);
   };
 
+  const handleCopyPrompt = async () => {
+    const promptText = getPromptText(RECEIPT_TRANSLATE_PROMPT_ID);
+    if (!promptText) {
+      toast.error(`Prompt "${RECEIPT_TRANSLATE_PROMPT_ID}" tidak ditemukan.`);
+      return;
+    }
+
+    try {
+      await navigator.clipboard.writeText(promptText);
+      setPromptCopied(true);
+      setTimeout(() => setPromptCopied(false), 1500);
+      toast.success("Prompt nota disalin ke clipboard.");
+    } catch {
+      toast.error("Gagal menyalin prompt ke clipboard.");
+    }
+  };
+
   const handleClearAll = () => {
     setBatches([]);
     if (onClearOutput) onClearOutput();
@@ -108,10 +135,24 @@ export function ManualJsonInput({ value, onChange, onParse, onClearOutput, onRem
 
   return (
     <div className="flex h-full flex-col bg-card">
-      <div className="flex flex-col gap-3 border-b px-4 py-3">
+      <div className="flex shrink-0 flex-col gap-3 border-b px-4 py-3">
         <div className="flex items-center gap-2 font-semibold">
           <FileJson className="h-4 w-4 text-primary" />
           <span>JSON Input</span>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={handleCopyPrompt}
+            className="ml-auto h-7 text-xs px-2 font-normal"
+            title="Salin prompt AI untuk translate singkatan nota"
+          >
+            {promptCopied ? (
+              <ClipboardCheck className="mr-1 h-3.5 w-3.5 text-primary" />
+            ) : (
+              <ClipboardCopy className="mr-1 h-3.5 w-3.5" />
+            )}
+            Prompt
+          </Button>
         </div>
 
         {reviewingBatch ? (
@@ -133,7 +174,7 @@ export function ManualJsonInput({ value, onChange, onParse, onClearOutput, onRem
             </span>
           </div>
         ) : (
-          <div className="flex gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <Button
               size="sm"
               onClick={handleParse}
@@ -167,7 +208,7 @@ export function ManualJsonInput({ value, onChange, onParse, onClearOutput, onRem
         )}
       </div>
 
-      <div className="flex-1 p-4 overflow-y-auto flex flex-col gap-6">
+      <div className="flex-1 min-h-0 p-4 overflow-y-auto flex flex-col gap-6">
         {reviewingBatch ? (
           <Textarea
             readOnly
